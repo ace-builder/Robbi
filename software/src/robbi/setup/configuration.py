@@ -6,6 +6,7 @@ import time
 import yaml
 
 from ..config import load,merge,parse_yaml,validate
+from ..configuration.normalization import OPENAI_TTS_MODEL
 from .host import atomic
 
 KEYS={'OPENAI_API_KEY','OPENROUTER_API_KEY','LOCAL_API_KEY','ELEVENLABS_API_KEY',
@@ -27,7 +28,7 @@ def new_config():
         'llm':{'chat_provider':'openai','chat_model':'gpt-6-luna','ui_text_provider':'openai','ui_text_model':'gpt-6-luna',
                'speech_input_provider':'openai','speech_input_model':'gpt-6-luna'},
         'stt':{'provider':'openai','model':'whisper-1'},
-        'tts':{'provider':'openai','model':'tts-1','voice':'alloy'},
+        'tts':{'provider':'openai','model':OPENAI_TTS_MODEL,'voice':'alloy'},
         'autonomy':{'enabled':False,'allow_vision':False,'allow_exploration':False},
         'heartbeat':{'enabled':False},'daily_loop':{'enabled':False,'telegram_brief_enabled':False},
         'startup_warmup':{'enabled':False,'chat_enabled':False},
