@@ -14,13 +14,19 @@ from urllib import parse as urllib_parse
 from urllib import request as urllib_request
 
 from robbi.execution import BoundedExecutor
+from robbi.configuration.normalization import (
+    OPENAI_TTS_MODEL,
+    normalize_openai_tts_model,
+    normalize_openai_tts_voice,
+)
+from robbi.configuration.settings import settings
 
 from .assets import AssetRegistry
 from .behavior import BehaviorEngine
-from robbi.configuration.settings import settings
 from .personality import personality_instruction
 from .logging_utils import trace_event
 from .provider_health import guarded_provider
+from .realtime_speech import RealtimeSpeechError, SAMPLE_RATE, synthesize_pcm
 
 
 LOCAL_DISCOVERY_TIMEOUT_S = 1.5
@@ -37,13 +43,11 @@ class LLMClient:
         self._assets = assets
         self._behavior = behavior
         self._chat_clients: dict[str, object] = {}
-        self._tts_clients: dict[str, object] = {}
         self._chat_client_failed: set[str] = set()
-        self._tts_client_failed: set[str] = set()
 
     def shutdown(self):
         self._trace_executor.shutdown(wait=False, cancel_futures=True)
-        for client in (*self._chat_clients.values(), *self._tts_clients.values()):
+        for client in tuple(self._chat_clients.values()):
             if hasattr(client, "close"):
                 try:
                     client.close()
@@ -54,9 +58,7 @@ class LLMClient:
         with self._provider_health_lock:
             self._provider_states.clear()
         self._chat_clients.clear()
-        self._tts_clients.clear()
         self._chat_client_failed.clear()
-        self._tts_client_failed.clear()
 
     def available(self, provider: str | None = None) -> bool:
         target_provider = provider or settings.chat_provider
@@ -266,36 +268,28 @@ class LLMClient:
             audio = self._synthesize_elevenlabs(text)
             if audio:
                 return audio
-            self._log.warning("Falling back to OpenAI TTS after ElevenLabs failure")
-            return self._synthesize_via_openai_client(text, provider="openai", model="tts-1", voice="alloy")
+            self._log.warning("Falling back to OpenAI Realtime after ElevenLabs speech failure")
+            fallback = self._synthesize_openai(text, model=OPENAI_TTS_MODEL, voice="alloy")
+            if fallback:
+                self._provider_context.error = ""
+            return fallback
         if settings.tts_provider == "local":
             return self._synthesize_local_http(text)
         return self._synthesize_openai(text)
 
-    def _synthesize_openai(self, text: str) -> bytes:
-        return self._synthesize_via_openai_client(text, provider="openai")
-
-    def _synthesize_via_openai_client(
-        self,
-        text: str,
-        provider: str,
-        model: str | None = None,
-        voice: str | None = None,
-    ) -> bytes:
-        client = self._ensure_tts_client(provider=provider)
-        if client is None:
-            return b""
+    def _synthesize_openai(self, text: str, *, model: str | None = None, voice: str | None = None) -> bytes:
         try:
-            with client.with_options(timeout=self._openai_timeout(provider, "TTS")).audio.speech.with_streaming_response.create(
-                model=model or settings.tts_model,
-                voice=voice or settings.tts_voice,
-                input=text,
-                response_format="wav",
-            ) as response:
-                return b"".join(response.iter_bytes())
-        except Exception as exc:
+            pcm = synthesize_pcm(
+                text, api_key=settings.openai_api_key, base_url=settings.openai_base_url,
+                model=normalize_openai_tts_model(model or settings.tts_model),
+                voice=normalize_openai_tts_voice(voice or settings.tts_voice),
+                timeout_s=settings.network_request_timeout_s,
+                connect_timeout_s=settings.network_connect_timeout_s,
+            )
+            return self._pcm_to_wav_bytes(pcm, SAMPLE_RATE) if pcm else b""
+        except RealtimeSpeechError as exc:
             self._provider_context.error = str(exc)
-            self._log.warning("TTS synthesis failed: %s", exc)
+            self._log.warning("OpenAI Realtime speech failed: %s", exc)
             return b""
 
     def _synthesize_local_http(self, text: str) -> bytes:
@@ -553,9 +547,6 @@ class LLMClient:
     def _client_timeout_s(self, provider: str, log_kind: str) -> float:
         return settings.network_request_timeout_s
 
-    def _tts_timeout_s(self, provider: str) -> float:
-        return settings.network_request_timeout_s
-
     def _openai_timeout(self, provider, kind):
         import httpx
         return httpx.Timeout(self._client_timeout_s(provider, kind), connect=settings.network_connect_timeout_s)
@@ -570,19 +561,6 @@ class LLMClient:
             states = [dict(state, retry_in_s=max(0, state['retry_at'] - time.monotonic())) for state in self._provider_states.values()]
         errors = [state['last_error'] for state in states if state['last_error']]
         return {'available': self.available(settings.ui_text_provider), 'last_error': errors[-1] if errors else '', 'providers': states}
-
-    def _ensure_tts_client(self, provider: str | None = None):
-        provider = provider or settings.tts_provider
-        if provider == "elevenlabs":
-            return object() if settings.elevenlabs_api_key else None
-        base_url = self._provider_base_url(provider, kind="tts")
-        return self._ensure_openai_client(
-            cache=self._tts_clients,
-            failed=self._tts_client_failed,
-            provider=provider,
-            base_url=base_url,
-            log_kind="TTS",
-        )
 
     def _provider_api_key(self, provider: str) -> str:
         if provider == "local":
