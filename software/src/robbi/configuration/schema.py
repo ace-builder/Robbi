@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, fields
 import copy
 import math
 from .autonomy import AutonomousSettings
-from .normalization import normalize_provider, normalize_wake_engine, normalize_reasoning_effort
+from .normalization import OPENAI_TTS_MODEL, normalize_provider, normalize_wake_engine, normalize_reasoning_effort
 
 
 def option(
@@ -96,7 +96,7 @@ class Settings(AutonomousSettings):
     vision_max_width: int = option(512, 'llm.vision_max_width', 'ROBBI_VISION_MAX_WIDTH', int)
     vision_jpeg_quality: int = option(60, 'llm.vision_jpeg_quality', 'ROBBI_VISION_JPEG_QUALITY', int)
     tts_provider: str = option('openai', 'tts.provider', 'ROBBI_TTS_PROVIDER', str, normalize=normalize_provider, edit=normalize_provider)
-    tts_model: str = option('tts-1', 'tts.model', 'ROBBI_TTS_MODEL', str, edit=lambda value: str(value).strip())
+    tts_model: str = option(OPENAI_TTS_MODEL, 'tts.model', 'ROBBI_TTS_MODEL', str, edit=lambda value: str(value).strip())
     tts_voice: str = option('alloy', 'tts.voice', 'ROBBI_TTS_VOICE', str, edit=lambda value: str(value).strip())
     elevenlabs_model: str = option('eleven_v4', 'tts.elevenlabs_model', 'ELEVENLABS_TTS_MODEL', str, edit=lambda value: str(value).strip())
     elevenlabs_voice_id: str = option('', 'tts.elevenlabs_voice_id', 'ELEVENLABS_VOICE_ID', str, edit=lambda value: str(value).strip())

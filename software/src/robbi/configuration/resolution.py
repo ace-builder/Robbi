@@ -3,6 +3,7 @@
 from copy import deepcopy
 import math
 
+from .normalization import normalize_openai_tts_model, normalize_openai_tts_voice
 from .schema import (
     BY_ATTR,
     SPECS,
@@ -84,7 +85,11 @@ def resolve_settings(document, environment, *, errors=None, protect_flags=False)
         cache[path] = value
         return value
 
-    return Settings(**{attr: read(meta) for attr, meta in BY_ATTR.items()})
+    settings = Settings(**{attr: read(meta) for attr, meta in BY_ATTR.items()})
+    if settings.tts_provider == "openai":
+        settings.tts_model = normalize_openai_tts_model(settings.tts_model)
+        settings.tts_voice = normalize_openai_tts_voice(settings.tts_voice)
+    return settings
 
 
 def resolve_document(document, environment, *, errors=None):
