@@ -29,12 +29,14 @@ The wizard guides these steps:
 2. **Dashboard access:** choose a password, or explicitly disable sign-in for a trusted LAN. The dashboard username is `robbi`, separate from your Linux account.
 3. **Wi-Fi:** test the current connection and optionally save another network. Its password is hidden; changing networks waits for a deliberate reboot so SSH stays connected.
 4. **LLM:** choose OpenAI, OpenRouter or an OpenAI-compatible local server, enter its base URL/model and hidden API key. A local server runs on your own computer; enter its reachable LAN address. An optional small, billable connection test checks the selected model.
-5. **Speech:** add a separate speech-recognition key when needed. Optional ElevenLabs setup asks for your own API key, available voice ID and model. No private voice ID or account key is supplied.
+5. OpenAI text-to-speech uses `gpt-realtime-2.1-mini` over a Realtime WebSocket. Use an OpenAI key with access to that model. Setup can ask for this key separately when chat uses another provider. Optional ElevenLabs setup asks for your own key, voice ID and model.
 6. **Web search:** optionally enter a Tavily key. Free default weather does not need a key. Other app providers can be configured later in the dashboard.
 7. **Telegram:** optional. The wizard explains how to create a bot and find your numeric Telegram user ID, then allows only that private chat. Robot actions and photos stay off until enabled separately.
 8. **Checks:** test network access and list hardware/audio interfaces, then start the service and show the dashboard address. Missing peripherals do not prevent dashboard startup. No motors move during setup.
 
 API keys go in `~/robbi-v2/.env.secrets` with owner-only permissions; settings in `~/robbi-v2/config/robot.yaml`; memories and generated data in `~/robbi-v2/var/`. These files must never be uploaded. You can rerun `robbi-setup` later or change provider keys/model settings in the dashboard.
+
+After updating Robbi, saved OpenAI TTS settings for `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts` (including snapshots) resolve to the new default. The ElevenLabs fallback uses the same Realtime model. A custom OpenAI base URL must support the Realtime WebSocket. See the [OpenAI Realtime guide](https://developers.openai.com/api/docs/guides/realtime-conversations).
 
 ## 4. Reboot and finish in the dashboard
 
@@ -51,5 +53,6 @@ The public dashboard includes apps, media/audio, manual driving, IMU visualizati
 - Service status: `systemctl status robbi-v2.service`.
 - Logs: `journalctl -u robbi-v2.service -n 80 --no-pager`.
 - Restart: `sudo systemctl restart robbi-v2.service`.
+- If the updated runtime reports a missing WebSocket dependency, run `cd ~/robbi-v2 && .venv/bin/python -m pip install -e '.[providers]'`, then restart the service.
 - For a wrong model/key, edit Providers in the dashboard or rerun setup; a failed provider does not require reinstalling the OS.
 - The installer is validated with offline/mocked setup tests; a fresh-card end-to-end install and your actual hardware still need physical verification.

@@ -2,6 +2,7 @@
 
 from .schema import NUMERIC_FIELDS
 from .autonomy import group_values
+from .normalization import OPENAI_TTS_MODEL, OPENAI_TTS_VOICES
 
 _MODEL_SUGGESTIONS = {
     "openai": [
@@ -273,10 +274,7 @@ def snapshot(settings, config_file, secrets_file) -> dict:
                 ],
             },
             "tts_models": {
-                "openai": [
-                    "tts-1",
-                    "tts-1-hd",
-                ],
+                "openai": [OPENAI_TTS_MODEL],
                 "elevenlabs": [
                     "eleven_v4",
                     "eleven_multilingual_v2",
@@ -290,16 +288,7 @@ def snapshot(settings, config_file, secrets_file) -> dict:
                 ],
             },
             "tts_voices": {
-                "openai": [
-                    "alloy",
-                    "ash",
-                    "ballad",
-                    "coral",
-                    "echo",
-                    "sage",
-                    "shimmer",
-                    "verse",
-                ],
+                "openai": list(OPENAI_TTS_VOICES),
                 "local": [
                     "af_heart",
                     "af_bella",

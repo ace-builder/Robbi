@@ -14,6 +14,7 @@ from .schema import (
 )
 from .schema import lookup as _yaml_lookup, put as _yaml_set
 from .autonomy import validate_extended
+from .normalization import normalize_openai_tts_model, normalize_openai_tts_voice
 from .resolution import resolve_settings
 from .store import CONFIG_WRITE_LOCK, read_yaml, persist_settings_patch
 
@@ -139,6 +140,16 @@ def _update_settings_from_payload_locked(payload: dict) -> dict:
             raise ValueError(f"invalid value for {dotted_key}: {exc}") from exc
         _yaml_set(data, dotted_key, normalized)
         updates[dotted_key] = normalized
+    tts_changed = updates.keys() & {"tts.provider", "tts.model", "tts.voice"}
+    if tts_changed and updates.get("tts.provider", settings.tts_provider) == "openai":
+        for key, current, normalize in (
+            ("tts.model", settings.tts_model, normalize_openai_tts_model),
+            ("tts.voice", settings.tts_voice, normalize_openai_tts_voice),
+        ):
+            value = normalize(updates.get(key, current))
+            if key in updates or value != current:
+                _yaml_set(data, key, value)
+                updates[key] = value
     _validate_hardware_settings(data, updates)
     validate_extended(data)
     persist_settings_patch(CONFIG_SOURCE, CONFIG_FILE, data, updates)
